@@ -11,6 +11,11 @@ fun main(args: Array<String>) {
     // // ensures that we don't run into 'Address already in use' errors
      serverSocket.reuseAddress = true
     //
-     serverSocket.accept() // Wait for connection from client.
-     println("accepted new connection")
+     val client = serverSocket.accept() // Wait for connection from client.
+
+    client.use { client -> println("accepted new connection") }
+
+    val clientOutputStream = client.getOutputStream()
+    clientOutputStream.write("+PONG\\r\\n".toByteArray())
+
 }
