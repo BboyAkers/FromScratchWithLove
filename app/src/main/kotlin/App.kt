@@ -17,7 +17,7 @@ fun main(args: Array<String>) {
     val clientOutputStream = client.getOutputStream()
     val clientInputStream = client.getInputStream()
     val buffer = ByteArray(1024)
-    while (client.isConnected) {
+    while (true) {
         val bytesRead = clientInputStream.read(buffer)
         if(bytesRead == -1) break
         clientOutputStream.write("+PONG\r\n".toByteArray())
