@@ -19,6 +19,9 @@ fun main(args: Array<String>) {
             if (it.startsWith("PING")) {
                 socketOutputStream.write("+PONG\r\n".toByteArray())
             }
+            if (it.startsWith("ECHO")) {
+                socketOutputStream.write(it.toByteArray())
+            }
         }
     }
 
