@@ -5,7 +5,7 @@ fun main(args: Array<String>) {
     System.err.println("Logs from your program will appear here!")
 
     // Uncomment the code below to pass the first stage
-     var serverSocket = ServerSocket(6379)
+     val serverSocket = ServerSocket(6379)
     //
     // // Since the tester restarts your program quite often, setting SO_REUSEADDR
     // // ensures that we don't run into 'Address already in use' errors
