@@ -3,6 +3,7 @@ import java.io.DataInputStream
 import java.io.EOFException
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 
 fun main(args: Array<String>) {
     System.err.println("Logs from your program will appear here!")
@@ -14,7 +15,7 @@ fun main(args: Array<String>) {
         fun asString(): String = value ?: ""
     }
 
-    fun appendString(str: String): ByteArray = "+$str\r\n".toByteArray(Charsets.UTF_8)
+    fun appendString(str: String?): ByteArray = "+$str\r\n".toByteArray(Charsets.UTF_8)
 
     fun appendBulkString(str: String): ByteArray {
         val bytes = str.toByteArray(Charsets.UTF_8)
@@ -24,15 +25,15 @@ fun main(args: Array<String>) {
     fun appendError(msg: String): ByteArray = "-ERR $msg\r\n".toByteArray(Charsets.UTF_8)
 
     fun DataInputStream.readRespLine(): String? {
-        val sb = StringBuilder()
+        val builtStringFromDataStream = StringBuilder()
         while (true) {
-            val b = read()
-            if (b == -1) return if (sb.isEmpty()) null else throw EOFException()
-            if (b == '\r'.code) {
+            val builder = read()
+            if (builder == -1) return if (builtStringFromDataStream.isEmpty()) null else throw EOFException()
+            if (builder == '\r'.code) {
                 read() // Consume '\n'
-                return sb.toString()
+                return builtStringFromDataStream.toString()
             }
-            sb.append(b.toChar())
+            builtStringFromDataStream.append(builder.toChar())
         }
     }
 
@@ -58,6 +59,10 @@ fun main(args: Array<String>) {
         }
     }
 
+    // Allows all threads to share the same key-value store
+    val store = ConcurrentHashMap<String, String>()
+    //
+    fun appendNullBulkString(): ByteArray = "$-1\r\n".toByteArray(Charsets.UTF_8)
     fun dispatchCommand(resp: Resp): ByteArray {
         val values = resp.elements.map { it.asString() }
         if (values.isEmpty()) throw IllegalArgumentException("Empty command")
@@ -68,8 +73,17 @@ fun main(args: Array<String>) {
         return when (command) {
             "PING" -> appendString("PONG")
             "ECHO" -> appendBulkString(args.getOrElse(0) { "" })
-            "DOCS" -> appendString("DOCS")
+            "GET" -> {
+                val key = args.getOrNull(0)
+                appendString(store[key])
+            }
             "COMMAND" -> appendString("COMMAND")
+            "SET" -> {
+                val key = args.getOrNull(0)
+                val value = store[key]
+                store[key as String] = value as String
+                appendString("OK")
+            }
             else -> throw IllegalArgumentException("unknown command $command")
         }
     }
