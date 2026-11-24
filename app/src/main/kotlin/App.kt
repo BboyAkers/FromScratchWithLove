@@ -9,19 +9,24 @@ fun main(args: Array<String>) {
     // // Since the tester restarts your program quite often, setting SO_REUSEADDR
     // // ensures that we don't run into 'Address already in use' errors
      serverSocket.reuseAddress = true
-    //
-     val client = serverSocket.accept() // Wait for connection from client.
 
     println("accepted new connection")
 
-    val clientOutputStream = client.getOutputStream()
-    val clientInputStream = client.getInputStream()
-    val buffer = ByteArray(1024)
+    fun handleRequest(socket: Socket) {
+        val socketInputStream = socket.getInputStream()
+        val socketOutputStream = socket.getOutputStream()
+
+        socketInputStream.bufferedReader().forEachLine {
+            if (it.startsWith("PING")) {
+                socketOutputStream.write("+PONG\r\n".toByteArray())
+            }
+        }
+    }
+
+
     while (true) {
-        val bytesRead = clientInputStream.read(buffer)
-        if(bytesRead == -1) break
-        clientOutputStream.write("+PONG\r\n".toByteArray())
-        clientOutputStream.flush()
+        val socket = serverSocket.accept() // Wait for connection from client.
+        Thread { handleRequest(socket) }.start()
     }
 
 }
