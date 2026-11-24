@@ -15,6 +15,8 @@ fun main(args: Array<String>) {
     println("accepted new connection")
 
     val clientOutputStream = client.getOutputStream()
-    clientOutputStream.write("+PONG\r\n".toByteArray())
+    while (client.isConnected) {
+        clientOutputStream.write("+PONG\r\n".toByteArray())
+    }
 
 }
