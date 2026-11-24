@@ -1,4 +1,5 @@
 import java.net.ServerSocket
+import java.net.Socket
 
 fun main(args: Array<String>) {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -9,8 +10,6 @@ fun main(args: Array<String>) {
     // // Since the tester restarts your program quite often, setting SO_REUSEADDR
     // // ensures that we don't run into 'Address already in use' errors
      serverSocket.reuseAddress = true
-
-    println("accepted new connection")
 
     fun handleRequest(socket: Socket) {
         val socketInputStream = socket.getInputStream()
