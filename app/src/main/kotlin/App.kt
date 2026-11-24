@@ -1,62 +1,65 @@
-import java.io.BufferedInputStream
 import java.io.DataInputStream
-import java.io.EOFException
+import java.net.ServerSocket
 import java.net.Socket
 
-fun handleRequest(socket: Socket) {
-    socket.use { s ->
-        val input = DataInputStream(BufferedInputStream(s.getInputStream()))
-        val out = s.getOutputStream()
+fun main(args: Array<String>) {
+    // You can use print statements as follows for debugging, they'll be visible when running tests.
+    System.err.println("Logs from your program will appear here!")
 
-        while (true) {
-            val args = readCommand(input) ?: break // Client disconnected
-            if (args.isEmpty()) continue
+    // Uncomment the code below to pass the first stage
+     var serverSocket = ServerSocket(6379)
+    // // Since the tester restarts your program quite often, setting SO_REUSEADDR
+    // // ensures that we don't run into 'Address already in use' errors
+     serverSocket.reuseAddress = true
 
-            val response = when (args[0].uppercase()) {
-                "PING" -> "+PONG\r\n"
-                "ECHO" -> {
-                    val msg = args.getOrElse(1) { "" }
-                    "$${msg.toByteArray().size}\r\n$msg\r\n"
-                }
-                else -> "-ERR unknown command '${args[0]}'\r\n"
-            }
+    class Resp( val value: String? = null, val elements: List<Resp> = emptyList()) {
+        fun asString(): String = value ?: ""
+    }
 
-            out.write(response.toByteArray())
-            out.flush()
+
+    fun appendString(str: String): ByteArray = "+$str\r\n".toByteArray(Charsets.UTF_8)
+
+
+    fun appendBulkString(str: String): ByteArray {
+        val bytes = str.toByteArray(Charsets.UTF_8)
+        return "$${bytes.size}\r\n".toByteArray(Charsets.UTF_8) + bytes + "\r\n".toByteArray(Charsets.UTF_8)
+    }
+
+    fun appendError(msg: String): ByteArray = "-ERR $msg\r\n".toByteArray(Charsets.UTF_8)
+
+
+    fun dispatchCommand(resp: Resp): ByteArray {
+        // Equivalent to RESP.ForEach(...) extracting strings
+        val values = resp.elements.map { it.asString() }
+        if (values.isEmpty()) throw IllegalArgumentException("Empty command")
+
+        val command = values[0].uppercase()
+        val args = values.drop(1)
+
+        return when (command) {
+            "PING" -> appendString("PONG")
+            "ECHO" -> appendBulkString(args[0])
+            "DOCS" -> appendString("DOCS")
+            "COMMAND" -> appendString("COMMAND")
+            else -> throw IllegalArgumentException("unknown command $command")
         }
     }
-}
 
-fun readCommand(input: DataInputStream): List<String>? {
-    // 1. Read the array header (e.g., "*2\r\n")
-    val header = input.readRespLine() ?: return null
-    if (!header.startsWith("*")) error("Expected array, got: $header")
 
-    val count = header.drop(1).toInt()
 
-    // 2. Read each bulk string argument
-    return List(count) {
-        val lenLine = input.readRespLine() ?: throw EOFException()
-        val length = lenLine.drop(1).toInt() // Strip '$'
+    fun handleRequest(socket: Socket) {
+        val socketInputStream = socket.getInputStream()
+        val socketOutputStream = socket.getOutputStream()
 
-        val bytes = ByteArray(length)
-        input.readFully(bytes) // Reads exact byte count cleanly
-        input.readRespLine()   // Consume trailing \r\n
-
-        String(bytes, Charsets.UTF_8)
+        socketInputStream.bufferedReader().forEachLine {
+            dispatchCommand(Resp(it))
+        }
     }
-}
 
-// Reads bytes up to \r\n without over-buffering
-fun DataInputStream.readRespLine(): String? {
-    val sb = StringBuilder()
+
     while (true) {
-        val b = read()
-        if (b == -1) return if (sb.isEmpty()) null else throw EOFException()
-        if (b == '\r'.code) {
-            read() // Consume '\n'
-            return sb.toString()
-        }
-        sb.append(b.toChar())
+        val socket = serverSocket.accept() // Wait for connection from client.
+        Thread { handleRequest(socket) }.start()
     }
+
 }
