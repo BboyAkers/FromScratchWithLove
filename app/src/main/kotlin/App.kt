@@ -13,7 +13,7 @@ fun main(args: Array<String>) {
     //
      val client = serverSocket.accept() // Wait for connection from client.
 
-    client.use { client -> println("accepted new connection") }
+    println("accepted new connection")
 
     val clientOutputStream = client.getOutputStream()
     clientOutputStream.write("+PONG\\r\\n".toByteArray())
