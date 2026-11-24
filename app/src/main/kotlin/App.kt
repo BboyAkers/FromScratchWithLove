@@ -1,24 +1,20 @@
+import java.io.BufferedInputStream
 import java.io.DataInputStream
+import java.io.EOFException
 import java.net.ServerSocket
 import java.net.Socket
 
 fun main(args: Array<String>) {
-    // You can use print statements as follows for debugging, they'll be visible when running tests.
     System.err.println("Logs from your program will appear here!")
 
-    // Uncomment the code below to pass the first stage
-     var serverSocket = ServerSocket(6379)
-    // // Since the tester restarts your program quite often, setting SO_REUSEADDR
-    // // ensures that we don't run into 'Address already in use' errors
-     serverSocket.reuseAddress = true
+    val serverSocket = ServerSocket(6379)
+    serverSocket.reuseAddress = true
 
-    class Resp( val value: String? = null, val elements: List<Resp> = emptyList()) {
+    class Resp(val value: String? = null, val elements: List<Resp> = emptyList()) {
         fun asString(): String = value ?: ""
     }
 
-
     fun appendString(str: String): ByteArray = "+$str\r\n".toByteArray(Charsets.UTF_8)
-
 
     fun appendBulkString(str: String): ByteArray {
         val bytes = str.toByteArray(Charsets.UTF_8)
@@ -27,9 +23,42 @@ fun main(args: Array<String>) {
 
     fun appendError(msg: String): ByteArray = "-ERR $msg\r\n".toByteArray(Charsets.UTF_8)
 
+    fun DataInputStream.readRespLine(): String? {
+        val sb = StringBuilder()
+        while (true) {
+            val b = read()
+            if (b == -1) return if (sb.isEmpty()) null else throw EOFException()
+            if (b == '\r'.code) {
+                read() // Consume '\n'
+                return sb.toString()
+            }
+            sb.append(b.toChar())
+        }
+    }
+
+    fun readResp(input: DataInputStream): Resp? {
+        val line = input.readRespLine() ?: return null
+
+        return when (line.firstOrNull()) {
+            '*' -> {
+                val count = line.drop(1).toInt()
+                Resp(elements = List(count) { readResp(input) ?: throw EOFException() })
+            }
+            '$' -> {
+                val length = line.drop(1).toInt()
+                if (length == -1) return Resp(value = null)
+                val bytes = ByteArray(length)
+                input.readFully(bytes)
+                input.readRespLine() // Consume trailing \r\n
+                Resp(value = String(bytes, Charsets.UTF_8))
+            }
+            '+' -> Resp(value = line.drop(1))
+            // Fallback if a client sends plain text like "PING\r\n" instead of "*1\r\n$4\r\nPING\r\n"
+            else -> Resp(elements = line.split(" ").map { Resp(value = it) })
+        }
+    }
 
     fun dispatchCommand(resp: Resp): ByteArray {
-        // Equivalent to RESP.ForEach(...) extracting strings
         val values = resp.elements.map { it.asString() }
         if (values.isEmpty()) throw IllegalArgumentException("Empty command")
 
@@ -38,28 +67,33 @@ fun main(args: Array<String>) {
 
         return when (command) {
             "PING" -> appendString("PONG")
-            "ECHO" -> appendBulkString(args[0])
+            "ECHO" -> appendBulkString(args.getOrElse(0) { "" })
             "DOCS" -> appendString("DOCS")
             "COMMAND" -> appendString("COMMAND")
             else -> throw IllegalArgumentException("unknown command $command")
         }
     }
 
-
-
     fun handleRequest(socket: Socket) {
-        val socketInputStream = socket.getInputStream()
-        val socketOutputStream = socket.getOutputStream()
+        socket.use { s ->
+            val input = DataInputStream(BufferedInputStream(s.getInputStream()))
+            val out = s.getOutputStream()
 
-        socketInputStream.bufferedReader().forEachLine {
-            dispatchCommand(Resp(it))
+            while (true) {
+                val resp = readResp(input) ?: break // Stop when client disconnects
+                val responseBytes = try {
+                    dispatchCommand(resp)
+                } catch (e: Exception) {
+                    appendError(e.message ?: "unknown error")
+                }
+                out.write(responseBytes)
+                out.flush()
+            }
         }
     }
 
-
     while (true) {
-        val socket = serverSocket.accept() // Wait for connection from client.
+        val socket = serverSocket.accept()
         Thread { handleRequest(socket) }.start()
     }
-
 }
