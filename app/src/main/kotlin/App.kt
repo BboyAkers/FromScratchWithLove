@@ -21,6 +21,7 @@ fun main(args: Array<String>) {
         val bytesRead = clientInputStream.read(buffer)
         if(bytesRead == -1) break
         clientOutputStream.write("+PONG\r\n".toByteArray())
+        clientOutputStream.flush()
     }
 
 }
