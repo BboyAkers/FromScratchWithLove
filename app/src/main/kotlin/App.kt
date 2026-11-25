@@ -75,7 +75,8 @@ fun main(args: Array<String>) {
             "ECHO" -> appendBulkString(args.getOrElse(0) { "" })
             "GET" -> {
                 val key = args.getOrNull(0)
-                appendString(store[key])
+                val value = store[key]
+                if (value != null) appendBulkString(value) else appendNullBulkString()
             }
             "COMMAND" -> appendString("COMMAND")
             "SET" -> {
