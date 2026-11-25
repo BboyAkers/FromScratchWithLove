@@ -80,10 +80,11 @@ fun main(args: Array<String>) {
             }
             "COMMAND" -> appendString("COMMAND")
             "SET" -> {
-                val key = args.getOrNull(0)
-                val value = store[key]
-                store[key as String] = value as String
+                val key = args.getOrNull(0) ?: throw IllegalArgumentException("SET requires a key")
+                val value = args.getOrNull(1) ?: throw IllegalArgumentException("SET requires a value")
+                store[key] = value
                 appendString("OK")
+
             }
             else -> throw IllegalArgumentException("unknown command $command")
         }
