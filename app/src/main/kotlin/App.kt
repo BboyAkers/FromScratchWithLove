@@ -74,7 +74,7 @@ fun main(args: Array<String>) {
             "PING" -> appendString("PONG")
             "ECHO" -> appendBulkString(args.getOrElse(0) { "" })
             "GET" -> {
-                val key = args.getOrNull(0)
+                val key = args.getOrNull(0) ?: throw IllegalArgumentException("GET requires a key")
                 val value = store[key]
                 if (value != null) appendBulkString(value) else appendNullBulkString()
             }
