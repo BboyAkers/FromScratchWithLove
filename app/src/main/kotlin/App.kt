@@ -59,9 +59,13 @@ fun main(args: Array<String>) {
         }
     }
 
+
+    data class Entry(
+        val value: String,
+        val expiresAt: Long? = null,
+    )
     // Allows all threads to share the same key-value store
-    val store = ConcurrentHashMap<String, String>()
-    //
+    val store = ConcurrentHashMap<String, Entry>()
     fun appendNullBulkString(): ByteArray = "$-1\r\n".toByteArray(Charsets.UTF_8)
     fun dispatchCommand(resp: Resp): ByteArray {
         val values = resp.elements.map { it.asString() }
@@ -80,9 +84,31 @@ fun main(args: Array<String>) {
             }
             "COMMAND" -> appendString("COMMAND")
             "SET" -> {
-                val key = args.getOrNull(0) ?: throw IllegalArgumentException("SET requires a key")
-                val value = args.getOrNull(1) ?: throw IllegalArgumentException("SET requires a value")
-                store[key] = value
+                val key = args.getOrNull(0) ?: throw IllegalArgumentException("SET requires a key") // the first arg after SET is the key
+                val value = args.getOrNull(1) ?: throw IllegalArgumentException("SET requires a value") // The second arg after SET is the value
+                var argumentIndex = 2
+
+                var expirationTime: Long? = null
+
+                while (argumentIndex < args.size) {
+                    val arg = args[argumentIndex].uppercase()
+
+                    if(arg == "EX") {
+                        val expirationTimeInSeconds = args[argumentIndex + 1].toLong()
+                        expirationTime = expirationTimeInSeconds * 1000
+                        argumentIndex += 2
+                    }
+                    else if(arg == "PX") {
+                        val expirationTimeInMilliSeconds = args[argumentIndex + 1].toLong()
+                        expirationTime = expirationTimeInMilliSeconds
+                        argumentIndex += 2
+                    }
+                    else {
+                        throw IllegalArgumentException("Invalid argument or syntax error")
+                    }
+                }
+
+                store[key] = Entry(value, expirationTime)
                 appendString("OK")
 
             }
