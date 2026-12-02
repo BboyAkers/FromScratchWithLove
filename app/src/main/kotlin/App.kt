@@ -79,8 +79,18 @@ fun main(args: Array<String>) {
             "ECHO" -> appendBulkString(args.getOrElse(0) { "" })
             "GET" -> {
                 val key = args.getOrNull(0) ?: throw IllegalArgumentException("GET requires a key")
-                val value = store[key]
-                if (value != null) appendBulkString(value) else appendNullBulkString()
+                val entry = store[key]
+
+                if (entry == null) {
+                    appendNullBulkString()
+                } else if (entry.expiresAt != null && System.currentTimeMillis() >= entry.expiresAt) {
+                    // Key has expired: remove it lazily (pass `entry` so we don't accidentally
+                    // delete a newer value just written by another thread)
+                    store.remove(key, entry)
+                    appendNullBulkString()
+                } else {
+                    appendBulkString(entry.value)
+                }
             }
             "COMMAND" -> appendString("COMMAND")
             "SET" -> {
