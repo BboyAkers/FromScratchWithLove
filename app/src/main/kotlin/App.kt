@@ -94,34 +94,33 @@ fun main(args: Array<String>) {
             }
             "COMMAND" -> appendString("COMMAND")
             "SET" -> {
-                val key = args.getOrNull(0) ?: throw IllegalArgumentException("SET requires a key") // the first arg after SET is the key
-                val value = args.getOrNull(1) ?: throw IllegalArgumentException("SET requires a value") // The second arg after SET is the value
+                val key = args.getOrNull(0) ?: throw IllegalArgumentException("SET requires a key")
+                val value = args.getOrNull(1) ?: throw IllegalArgumentException("SET requires a value")
                 var argumentIndex = 2
-
                 var expirationTime: Long? = null
 
                 while (argumentIndex < args.size) {
                     val arg = args[argumentIndex].uppercase()
 
-                    if(arg == "EX") {
-                        val expirationTimeInSeconds = args[argumentIndex + 1].toLong()
-                        expirationTime = expirationTimeInSeconds * 1000
+                    if (arg == "EX") {
+                        val expirationTimeInSeconds = args.getOrNull(argumentIndex + 1)?.toLongOrNull()
+                            ?: throw IllegalArgumentException("EX requires a valid integer")
+                        expirationTime = System.currentTimeMillis() + (expirationTimeInSeconds * 1000)
                         argumentIndex += 2
-                    }
-                    else if(arg == "PX") {
-                        val expirationTimeInMilliSeconds = args[argumentIndex + 1].toLong()
-                        expirationTime = expirationTimeInMilliSeconds
+                    } else if (arg == "PX") {
+                        val expirationTimeInMilliSeconds = args.getOrNull(argumentIndex + 1)?.toLongOrNull()
+                            ?: throw IllegalArgumentException("PX requires a valid integer")
+                        expirationTime = System.currentTimeMillis() + expirationTimeInMilliSeconds
                         argumentIndex += 2
-                    }
-                    else {
+                    } else {
                         throw IllegalArgumentException("Invalid argument or syntax error")
                     }
                 }
 
                 store[key] = Entry(value, expirationTime)
                 appendString("OK")
-
             }
+
             else -> throw IllegalArgumentException("unknown command $command")
         }
     }
